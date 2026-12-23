@@ -1,66 +1,91 @@
 <p align="center">
-  <img src="docs/assets/hermes-noca.png" alt="Hermes NOCA — a winged cursor in flight" width="100%">
+  <img src="docs/assets/hermes-noca.png" alt="Hermes NOCA with Pocket Whale, a teal whale with coral wings and a smiling app window for a face" width="100%">
 </p>
 
 <p align="center">
   <strong>Give Hermes Agent a desktop of its own.</strong><br>
-  See the screen, take one action, and inspect the result with NVIDIA NOCA Lite.
+  Let Hermes use a Linux app while you keep control of your mouse and keyboard.
 </p>
 
 <p align="center">
-  <a href="docs/setup.md">Setup</a> &nbsp;·&nbsp;
-  <a href="#try-it">First Run</a> &nbsp;·&nbsp;
-  <a href="docs/tool.md">Tool Reference</a> &nbsp;·&nbsp;
-  <a href="benchmarks/">Benchmarks</a> &nbsp;·&nbsp;
-  <a href="LICENSE">MIT License</a>
+  <a href="#setup">Setup</a> ·
+  <a href="#try-it">Try It</a> ·
+  <a href="docs/tool.md">Tool Reference</a> ·
+  <a href="#desktop-benchmark">Benchmark</a>
 </p>
 
-**Hermes NOCA** adds one tool, `noca_desktop`, to [Hermes Agent](https://github.com/NousResearch/hermes-agent). A vision-capable model can fill out a test form, walk through a desktop app, or check an export on a separate Linux display. Your usual mouse, keyboard and Hermes computer-use tool stay available.
+**Hermes NOCA** adds one tool, `noca_desktop`, to [Hermes Agent](https://github.com/NousResearch/hermes-agent). Hermes reads the screen and decides what to do. [NVIDIA NOCA Lite](https://github.com/NVIDIA/NOCA/blob/v0.0.2/agent/docs/guides/lite.md) carries out each action on a separate desktop and sends back a fresh screenshot.
 
-The plugin uses [NOCA Lite](https://github.com/NVIDIA/NOCA/blob/v0.0.2/agent/docs/guides/lite.md) directly. Hermes makes the decisions. NOCA handles screenshots and input. With a vision-capable main model, that’s all you need. A [text-only configuration](docs/setup.md#text-only-models) can use the auxiliary vision service already configured in Hermes.
+You can ask Hermes to fill out a form, check an export or walk through an app that has no API. Your existing Hermes tools and permissions stay in place.
+
+## Setup
+
+1. [Set up your own Ubuntu 24.04 guest](docs/setup.md#prepare-the-desktop) with X11 and the NOCA v0.0.2 computer controller.
+2. Install the worker and plugin for [Windows with WSL 2](docs/setup.md#windows-with-wsl-2) or [macOS](docs/setup.md#macos). Use a vision-capable model or [set up auxiliary vision](docs/setup.md#text-only-models) for a text-only model.
+3. [Verify the connection](docs/setup.md#verify-the-installation) in a fresh Hermes session. Check that Hermes sees the right desktop.
+
+> [!IMPORTANT]
+> Hermes can interact with any app the guest user can access. Use test data and keep private accounts off the guest. Screenshots can reach your model provider. NOCA saves screenshots and request history locally. [Review isolation and retention](docs/setup.md#isolation-and-retention).
 
 ## Try It
 
-You’ll need a dedicated Linux desktop running the NOCA computer controller. The plugin connects to that desktop. You provision it and decide which apps and data it can access.
+Name your first report `WHALE42` after **Pocket Whale**, the winged app window above. The goal is to export it exactly once.
 
-| Where Hermes Runs | Where the Worker Runs | Get Started |
-| --- | --- | --- |
-| Windows | A dedicated WSL 2 distribution | [Windows setup](docs/setup.md#windows-with-wsl-2) |
-| macOS | A separate Python environment on the Mac | [macOS setup](docs/setup.md#macos) |
+On the guest desktop, run one copy of the [sample form](benchmarks/fixture.py) from the repository root. It uses Python 3, Tk, `xdotool` and `xprop`.
 
-After setup, open the [sample form](benchmarks/fixture.py) in the guest and start a new Hermes conversation. Try this prompt.
+```sh
+python3 benchmarks/fixture.py
+```
 
-> Use only noca_desktop. Start the desktop and confirm you see Sample Report. Type TEST4321 in the focused field and press Enter once. Read the status below Export Report. Finish the session and tell me exactly what you saw.
+Leave the empty field focused. Paste this into Hermes on your host.
 
-You should see **Exported TEST4321**. The sample also appends a line to `~/exports.txt` inside the guest so you can check whether the action happened exactly once.
+```text
+Use only noca_desktop.
+Start a session. Find Sample Report.
+If the status is Ready and the
+empty field has focus, type WHALE42.
+If the field reads WHALE42,
+press Enter once.
+Read the status below Export Report.
+If unsure, use view.
+Never submit twice.
+Finish the session and report back.
+```
+
+**Check the screen.** The form should say **Exported WHALE42**.
+
+**Check the file.** The guest’s `~/exports.txt` should have exactly one new line containing `WHALE42`. A second submission with an empty field would add an extra line containing `SAMPLE`.
 
 ## How It Works
 
-| Step | What Happens |
-| --- | --- |
-| **Observe** | A session claims the desktop. Hermes receives a screenshot and a short frame ID. |
-| **Act** | A click, keystroke, scroll or text entry requires the current frame ID. The worker consumes it before dispatch. |
-| **Verify** | A successful input returns a fresh screenshot. After an uncertain outcome, request a new view before deciding what to do. |
-| **Finish** | The worker closes the Lite session and runs the optional shutdown hook. |
+- **Look.** `start` opens a session. Each screenshot has a short `state_id`. Use `view` to get a fresh one without touching the app.
+- **Act once.** `click`, `type`, `key` and `scroll` require the latest ID. The worker consumes it before sending input. If a response times out, inspect the screen before deciding what to do next.
+- **Finish.** `finish` closes the session and runs the optional shutdown hook. Without a hook, you manage the guest yourself.
 
-The plugin rejects stale frames, overlapping sessions and out-of-bounds clicks. The model cannot supply a shell command, controller URL or executable path. See the [tool reference](docs/tool.md) for the seven actions and failure behavior.
+The worker rejects stale IDs, competing sessions and out-of-bounds clicks. The tool has no fields for shell commands, controller URLs or executable paths.
+
+[See an example sequence](docs/tool.md#example-sequence) · [Recover an interrupted session](docs/tool.md#recovery)
 
 ## Desktop Benchmark
 
-We timed the same scripted export on two hosts. Both drivers typed a unique ID, clicked once and captured the result. Each run produced exactly one matching receipt.
+**40 exports, 40 matching receipts.** We ran the same scripted task ten times per driver on each host. Each run took three screenshots, typed a unique ID and clicked **Export Report** once. We checked the guest file after every run.
 
-![Median time in seconds. Windows with WSL 2 — NOCA Lite 1.141 and Hermes CUA 3.079. macOS with Lima — NOCA Lite 0.198 and Hermes CUA 3.146. Each driver completed ten runs on each host.](docs/assets/benchmark.png)
+![Median export times in seconds. Windows with WSL 2 — NOCA Lite 1.141, Hermes CUA 3.079. macOS with Lima — NOCA Lite 0.198, Hermes CUA 3.146. Pocket Whale holds a stopwatch.](docs/assets/benchmark.png)
 
-These timings cover input and screen capture on a running guest with v0.2.0. They exclude startup, model decisions, auxiliary image analysis and the independent receipt check. The drivers use different transports and capture areas. A model can still miss a button, so verify the outcome before repeating an action.
+Compare drivers within each host. The v0.2.0 benchmark timed input and capture on a running Linux guest. It excluded startup, model reasoning, vision analysis and the file check. NOCA captured the desktop and Hermes CUA captured the app window. The drivers also used different transports.
 
 [Read the method](benchmarks/README.md) · [Inspect all 40 timings](benchmarks/results.csv)
 
-## Before You Connect
-
-Use a disposable guest with synthetic data. The desktop user can interact with any app available to that account. Screenshots can reach your configured model provider, and NOCA stores screenshots and request history locally. Keep credentials and personal data off the guest. [Review the isolation and retention notes](docs/setup.md#isolation-and-retention).
-
 ## Development
 
-Run `python -m unittest discover -s tests -v` from the repository root. The unit tests use the standard library and simulated controller responses. Live testing requires a configured guest.
+Run the unit tests from the repository root.
 
-Independent community plugin. [Hermes Agent](https://github.com/NousResearch/hermes-agent) and [NVIDIA NOCA](https://github.com/NVIDIA/NOCA) are separate projects with their own licenses.
+```sh
+python3 -m unittest discover -s tests
+```
+
+The tests use the Python standard library and simulated controller responses. Live testing requires a configured guest.
+
+---
+
+Hermes NOCA is an independent community plugin under the [MIT License](LICENSE). [Hermes Agent](https://github.com/NousResearch/hermes-agent) and [NVIDIA NOCA](https://github.com/NVIDIA/NOCA) have their own licenses.

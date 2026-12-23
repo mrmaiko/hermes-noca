@@ -42,3 +42,51 @@ class TransportTests(unittest.TestCase):
         for value in ("", "bad", "[]"):
             with self.assertRaises((EOFError, ValueError)):
                 plugin.read_response(io.StringIO(value), 1)
+
+
+class TextVisionTests(unittest.TestCase):
+    def setUp(self):
+        self.frame = dict(
+            ok=True,
+            state_id="frame-3",
+            width=500,
+            height=200,
+            screenshot="aW1hZ2U=",
+            dispatched="click",
+        )
+
+    def test_auxiliary_returns_text_and_frame_without_image(self):
+        result = plugin.render(self.frame, describe=lambda encoded: "Exported EXAMPLE")
+        self.assertIn("Exported EXAMPLE", result)
+        self.assertIn("frame-3", result)
+        self.assertNotIn("aW1hZ2U=", result)
+
+    def test_failure_hides_secrets_and_invalidates_frame_for_model(self):
+        def failed(encoded):
+            raise RuntimeError("private information")
+
+        result = plugin.render(self.frame, describe=failed)
+        self.assertIn("view", result)
+        self.assertNotIn("frame-3", result)
+        self.assertNotIn("private", result)
+        self.assertNotIn("aW1hZ2U=", result)
+        self.assertIn("click", result)
+
+    def test_cleanup_on_vision_error(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+
+            def analyze(path):
+                self.assertEqual(Path(path).read_bytes(), b"image")
+                raise TimeoutError
+
+            with self.assertRaises(TimeoutError):
+                plugin.describe_frame(Path(d), "aW1hZ2U=", analyze)
+            self.assertEqual(list(Path(d).iterdir()), [])
+
+    def test_only_explicit_opt_in(self):
+        self.assertEqual(plugin.image_mode({}), "native")
+        self.assertEqual(plugin.image_mode({"image_mode": "auxiliary"}), "auxiliary")
+        with self.assertRaises(ValueError):
+            plugin.image_mode({"image_mode": "unknown"})

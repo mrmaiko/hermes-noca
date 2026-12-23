@@ -17,7 +17,7 @@
 
 **Hermes NOCA** adds one tool, `noca_desktop`, to [Hermes Agent](https://github.com/NousResearch/hermes-agent). A vision-capable model can fill out a test form, walk through a desktop app, or check an export on a separate Linux display. Your usual mouse, keyboard and Hermes computer-use tool stay available.
 
-The plugin uses [NOCA Lite](https://github.com/NVIDIA/NOCA/blob/v0.0.2/agent/docs/guides/lite.md) directly. Hermes makes the decisions. NOCA handles screenshots and input. No second model is required.
+The plugin uses [NOCA Lite](https://github.com/NVIDIA/NOCA/blob/v0.0.2/agent/docs/guides/lite.md) directly. Hermes makes the decisions. NOCA handles screenshots and input. With a vision-capable main model, that’s all you need. A [text-only configuration](docs/setup.md#text-only-models) can use the auxiliary vision service already configured in Hermes.
 
 ## Try It
 
@@ -51,7 +51,7 @@ We timed the same scripted export on two hosts. Both drivers typed a unique ID, 
 
 ![Median time in seconds. Windows with WSL 2 — NOCA Lite 1.141 and Hermes CUA 3.079. macOS with Lima — NOCA Lite 0.198 and Hermes CUA 3.146. Each driver completed ten runs on each host.](docs/assets/benchmark.png)
 
-These timings cover input and screen capture on a running guest. They exclude startup, model decisions and the independent receipt check. The drivers use different transports and capture areas. A model can still miss a button, so verify the outcome before repeating an action.
+These timings cover input and screen capture on a running guest with v0.2.0. They exclude startup, model decisions, auxiliary image analysis and the independent receipt check. The drivers use different transports and capture areas. A model can still miss a button, so verify the outcome before repeating an action.
 
 [Read the method](benchmarks/README.md) · [Inspect all 40 timings](benchmarks/results.csv)
 

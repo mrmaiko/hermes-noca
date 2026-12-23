@@ -1,6 +1,6 @@
 # Setup Guide
 
-Hermes NOCA 0.2.0 connects to an existing [NVIDIA NOCA Lite](https://github.com/NVIDIA/NOCA/blob/v0.0.2/agent/docs/guides/lite.md) computer controller. The worker imports the Python API from NOCA v0.0.2. Use that release for both components. The plugin does not download a virtual machine, open a host desktop or install a model.
+Hermes NOCA 0.2.1 connects to an existing [NVIDIA NOCA Lite](https://github.com/NVIDIA/NOCA/blob/v0.0.2/agent/docs/guides/lite.md) computer controller. The worker imports the Python API from NOCA v0.0.2. Use that release for both components. The plugin does not download a virtual machine, open a host desktop or install a model.
 
 ## Prepare the Desktop
 
@@ -8,7 +8,7 @@ Hermes NOCA 0.2.0 connects to an existing [NVIDIA NOCA Lite](https://github.com/
 - Follow the [controller documentation](https://github.com/NVIDIA/NOCA/tree/v0.0.2/controllers) for the [matching release](https://github.com/NVIDIA/NOCA/releases/tag/v0.0.2). Run the computer controller alone. Set `DISPLAY` and provide access to the guest display. Use a distinct controller account when possible.
 - Set `COMPUTER_INTERACTION_HOST=127.0.0.1` and `COMPUTER_INTERACTION_PORT=18443` on the controller. Point `NOCA_SERVICE_TLS_CERT_FILE`, `NOCA_SERVICE_TLS_KEY_FILE` and `NOCA_SERVICE_AUTH_TOKEN_FILE` at private controller files. The certificate must be valid for the IP address `127.0.0.1`. Generate a fresh, high-entropy service token.
 - The worker needs the public CA certificate and a copy of the token. Keep the TLS private key on the controller. The examples use placeholder paths for the CA and token. Replace those paths before running the commands.
-- Install [uv](https://docs.astral.sh/uv/) on the worker machine. Use a vision-capable model in Hermes. Check the active Hermes profile before installing the plugin.
+- Install [uv](https://docs.astral.sh/uv/) on the worker machine. Use a vision-capable model in Hermes or configure [auxiliary vision](#text-only-models). Check the active Hermes profile before installing the plugin.
 
 ## Windows With WSL 2
 
@@ -33,7 +33,7 @@ From a **Linux shell in the new distribution**, create the dedicated worker acco
 ```sh
 sudo useradd --system --create-home --shell /bin/bash noca
 sudo install -d -m 755 /opt/hermes-noca
-git clone --depth 1 --branch v0.2.0 https://github.com/mrmaiko/hermes-noca.git
+git clone --depth 1 --branch v0.2.1 https://github.com/mrmaiko/hermes-noca.git
 sudo install -m 644 hermes-noca/worker.py /opt/hermes-noca/worker.py
 git clone --depth 1 --branch v0.0.2 https://github.com/NVIDIA/NOCA.git
 sudo cp -R NOCA/agent /opt/agent
@@ -54,7 +54,7 @@ The Windows client expects the exact Linux paths above. On upgrades, update both
 In PowerShell on Windows, use the profile your Hermes gateway actually runs. Keep the profile private to your Windows account.
 
 ```powershell
-git clone --depth 1 --branch v0.2.0 https://github.com/mrmaiko/hermes-noca.git
+git clone --depth 1 --branch v0.2.1 https://github.com/mrmaiko/hermes-noca.git
 Set-Location hermes-noca
 if (-not $env:HERMES_HOME) { $env:HERMES_HOME = Join-Path $HOME '.hermes' }
 $plugin = Join-Path $env:HERMES_HOME 'plugins\hermes-noca'
@@ -79,7 +79,7 @@ ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:18443:127.0.0.1:18443 guest
 In a second terminal, install into the intended Hermes profile. Keep the NOCA checkout in place after installation.
 
 ```sh
-git clone --depth 1 --branch v0.2.0 https://github.com/mrmaiko/hermes-noca.git
+git clone --depth 1 --branch v0.2.1 https://github.com/mrmaiko/hermes-noca.git
 git clone --depth 1 --branch v0.0.2 https://github.com/NVIDIA/NOCA.git
 (cd NOCA/agent && uv sync --frozen --no-dev --python 3.13)
 
@@ -99,6 +99,23 @@ PY
 hermes plugins enable hermes-noca --no-allow-tool-override
 hermes plugins list
 ```
+
+## Text-Only Models
+
+The default `native` mode returns the screenshot directly to a vision-capable main model. If your main model expects text and you have already configured Hermes’s `auxiliary.vision` service, set `"image_mode": "auxiliary"` in the **host** profile’s `plugin-data/hermes-noca/config.json`. Keep the other keys. A Windows host configuration might look like this.
+
+```json
+{
+  "wsl_distribution": "HermesNoca",
+  "image_mode": "auxiliary"
+}
+```
+
+On macOS, add the same `image_mode` field alongside `python` and `port`. Finish any existing desktop session and start a new one to pick up the change. This mode uses Hermes’s `vision_analyze_tool` and requires that service to return a text analysis.
+
+**Privacy and cost.** Each returned screenshot goes to your configured vision service, which may be remote or metered. The plugin deletes its temporary host image after analysis. Hermes, the provider and the guest’s Lite store have their own retention policies. The description can be wrong. Check critical outcomes independently.
+
+If analysis fails, the plugin withholds the frame ID and returns a text error. Request a new view or finish. Never repeat the previous action just because the description failed.
 
 ## Verify the Installation
 

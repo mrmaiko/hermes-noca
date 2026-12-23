@@ -1,0 +1,5 @@
+name: hermes-noca
+version: 0.2.0
+description: Control a dedicated virtual desktop with NVIDIA NOCA Lite.
+provides_tools:
+  - noca_desktop

@@ -1,22 +1,30 @@
 <p align="center">
-  <img src="docs/assets/hermes-noca.png" alt="Hermes NOCA with Pocket Whale, a teal whale with coral wings and a smiling app window for a face" width="100%">
+  <img src="docs/assets/hermes-noca.png" alt="Hermes NOCA — high-speed computer control for Hermes Agent, featuring Pocket Whale" width="100%">
 </p>
 
-<p align="center">
-  <strong>Give Hermes Agent a desktop of its own.</strong><br>
-  Let Hermes use a Linux app while you keep control of your mouse and keyboard.
-</p>
+**Give [Hermes Agent](https://github.com/NousResearch/hermes-agent) high-speed control of its own Linux desktop.** Ask it to export a report from an app with no API. [NVIDIA NOCA Lite](https://github.com/NVIDIA/NOCA/blob/v0.0.2/agent/docs/guides/lite.md) handles the clicks and keystrokes while you keep working.
 
 <p align="center">
-  <a href="#setup">Setup</a> ·
+  <picture>
+    <source media="(max-width: 767px)" srcset="docs/assets/benchmark-mobile.png">
+    <img src="docs/assets/benchmark.png" width="100%" alt="Median scripted export time for NOCA Lite vs Hermes CUA. macOS with Lima, 198 ms vs 3.146 s, a 15.9× speedup. Windows with WSL 2, 1.141 s vs 3.079 s, a 2.7× speedup.">
+  </picture>
+</p>
+
+**Three screenshots, a typed ID and a click in 198 ms.** That’s our macOS median for a scripted export, excluding startup and model time. On [both hosts](benchmarks/README.md#timing-ranges), the slowest NOCA run beat the fastest Hermes CUA run.
+
+<p align="center">
+  <a href="#setup">Get Started</a> ·
   <a href="#try-it">Try It</a> ·
-  <a href="docs/tool.md">Tool Reference</a> ·
-  <a href="#desktop-benchmark">Benchmark</a>
+  <a href="#desktop-benchmark">Benchmark</a> ·
+  <a href="benchmarks/results.csv">All 40 Runs</a>
 </p>
 
-**Hermes NOCA** adds one tool, `noca_desktop`, to [Hermes Agent](https://github.com/NousResearch/hermes-agent). Hermes reads the screen and decides what to do. [NVIDIA NOCA Lite](https://github.com/NVIDIA/NOCA/blob/v0.0.2/agent/docs/guides/lite.md) carries out each action on a separate desktop and sends back a fresh screenshot.
+## What Hermes Can Do
 
-You can ask Hermes to fill out a form, check an export or walk through an app that has no API. Your existing Hermes tools and permissions stay in place.
+- **Use apps without integrations.** Point Hermes at a desktop-only reporting tool and ask it to set a date range, run the report and read back the total.
+- **Test the interface your users see.** Have Hermes enter a sample order and check what the confirmation screen actually says.
+- **Work alongside you.** The guest has its own screen, pointer and keyboard focus. You can switch tabs or keep writing without interrupting Hermes.
 
 ## Setup
 
@@ -58,6 +66,8 @@ Finish the session and report back.
 
 ## How It Works
 
+Hermes NOCA adds one tool, [`noca_desktop`](docs/tool.md). Hermes decides what to do. NOCA Lite sends the input and returns a fresh screenshot after each action. Your other Hermes tools and permissions stay in place.
+
 - **Look.** `start` opens a session. Each screenshot has a short `state_id`. Use `view` to get a fresh one without touching the app.
 - **Act once.** `click`, `type`, `key` and `scroll` require the latest ID. The worker consumes it before sending input. If a response times out, inspect the screen before deciding what to do next.
 - **Finish.** `finish` closes the session and runs the optional shutdown hook. Without a hook, you manage the guest yourself.
@@ -68,11 +78,14 @@ The worker rejects stale IDs, competing sessions and out-of-bounds clicks. The t
 
 ## Desktop Benchmark
 
-**40 exports, 40 matching receipts.** We ran the same scripted task ten times per driver on each host. Each run took three screenshots, typed a unique ID and clicked **Export Report** once. We checked the guest file after every run.
+**40 exports, 40 matching receipts.** Each driver ran the same script ten times per host. We captured the form, typed a unique ID, captured the filled field, clicked **Export Report** once and captured the result. After each run, we checked the guest file for exactly one new line matching that ID.
 
-![Median export times in seconds. Windows with WSL 2 — NOCA Lite 1.141, Hermes CUA 3.079. macOS with Lima — NOCA Lite 0.198, Hermes CUA 3.146. Pocket Whale holds a stopwatch.](docs/assets/benchmark.png)
+| Host and Guest | NOCA Lite Median | Hermes CUA Median | Speedup |
+| --- | ---: | ---: | ---: |
+| macOS · Lima | 198 ms | 3.146 s | **15.9×** |
+| Windows · WSL 2 | 1.141 s | 3.079 s | **2.7×** |
 
-Compare drivers within each host. The v0.2.0 benchmark timed input and capture on a running Linux guest. It excluded startup, model reasoning, vision analysis and the file check. NOCA captured the desktop and Hermes CUA captured the app window. The drivers also used different transports.
+Compare drivers within each row. These v0.2.0 results measure scripted desktop control at known coordinates. NOCA captured the full desktop and Hermes CUA captured the app window. The drivers used different transports. Startup, model reasoning, vision analysis and the file check were outside the timer.
 
 [Read the method](benchmarks/README.md) · [Inspect all 40 timings](benchmarks/results.csv)
 

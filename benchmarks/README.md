@@ -9,6 +9,17 @@ This is a comparison of two configured input and screenshot paths. It measures a
 
 Each host used plugin 0.2.0, NVIDIA NOCA v0.0.2 and cua-driver 0.73.7. [Raw trial data](results.csv) records milliseconds in execution order within each host. Each median averages the fifth and sixth sorted durations. The two machines have different hardware. Compare drivers within a row.
 
+## Timing Ranges
+
+On each host, every NOCA Lite run took less time than any Hermes CUA run. These ranges cover the ten recorded runs per driver and host.
+
+| Host | NOCA Lite Range | Hermes CUA Range | Median Speedup |
+| --- | ---: | ---: | ---: |
+| macOS · Lima | 186.2–216.9 ms | 3,133.5–3,186.5 ms | **15.9×** |
+| Windows · WSL 2 | 808.4–1,957.0 ms | 2,583.2–3,087.3 ms | **2.7×** |
+
+Speedup is the Hermes CUA median divided by the NOCA Lite median, using unrounded durations. For example, the macOS medians were 3,145.55 ms and 197.75 ms. This ratio applies to the scripted sequence below. An agent also spends time deciding what to do between actions.
+
 ## What We Timed
 
 1. Start the guest application and both drivers. Exclude this setup from the timer.

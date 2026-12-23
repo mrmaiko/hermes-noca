@@ -11,6 +11,7 @@ agent.toml
 state/
 *.png
 !docs/assets/benchmark.png
+!docs/assets/benchmark-mobile.png
 !docs/assets/hermes-noca.png
 .DS_Store
 .ruff_cache/
